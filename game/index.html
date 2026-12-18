@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lanternfall Duel — 灯火对决</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Cellipse cx='50' cy='52' rx='30' ry='38' fill='%23ffdf9e'/%3E%3Crect x='36' y='8' width='28' height='9' rx='3' fill='%238a4b16'/%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body { height: 100%; overflow: hidden; }
+  body {
+    font-family: "Avenir Next", "Segoe UI", system-ui, sans-serif;
+    background:
+      radial-gradient(1100px 520px at 50% -12%, #2c3a6e 0%, transparent 60%),
+      radial-gradient(900px 600px at 50% 115%, #4a2410 0%, transparent 55%),
+      linear-gradient(180deg, #0b1026 0%, #141b3d 46%, #1d1430 100%);
+    color: #f3e9d2;
+  }
+  #stage { position: relative; width: 100vw; height: 100vh; min-width: 1024px; min-height: 640px; }
+  /* hanging lanterns across the top */
+  #lanterns { position: absolute; inset: 0 0 auto 0; height: 120px; pointer-events: none; z-index: 1; }
+  .hang { position: absolute; top: 0; width: 2px; background: linear-gradient(#0000, #c98a3a88); }
+  .hang i { position: absolute; left: 50%; transform: translateX(-50%); display: block; border-radius: 50%;
+    background: radial-gradient(circle at 50% 42%, #fff3cf 0%, #ffcf87 46%, #e8734a 100%);
+    box-shadow: 0 0 34px 10px #ffb34755, 0 0 90px 30px #ff8a3a22; animation: sway 5.5s ease-in-out infinite alternate; }
+  @keyframes sway { from { transform: translateX(-54%) rotate(-2.4deg); } to { transform: translateX(-46%) rotate(2.4deg); } }
+  /* the table */
+  #table { position: absolute; left: 50%; top: 50%; width: 1180px; height: 560px; transform: translate(-50%, -47%);
+    border-radius: 50%; background:
+      radial-gradient(ellipse at 50% 42%, #7a4a26 0%, #5d3719 55%, #40250f 82%, #2c1808 100%);
+    box-shadow: inset 0 0 0 10px #2c1808, inset 0 0 0 14px #c98a3a66, inset 0 30px 80px #000a, 0 40px 90px #000c; z-index: 0; }
+  #table::after { content: ""; position: absolute; inset: 46px 120px; border-radius: 50%;
+    border: 2px solid #ffcf8733; background: radial-gradient(ellipse at 50% 50%, #ffcf8714, transparent 70%); }
+
+  .row { position: absolute; left: 0; right: 0; display: flex; justify-content: center; align-items: center; z-index: 3; }
+  #foeHandRow { top: 6px; height: 96px; }
+  #foeBoardRow { top: 190px; height: 148px; }
+  #midRow { top: 342px; height: 40px; z-index: 4; }
+  #myBoardRow { top: 406px; height: 148px; }
+  #myHandRow { bottom: 28px; height: 196px; align-items: flex-end; z-index: 6; }
+  .board { display: flex; gap: 14px; align-items: center; justify-content: center; min-height: 140px; min-width: 200px; }
+  .board:empty::after { content: "— the table waits —"; color: #ffdf9e55; font-style: italic; font-size: 15px; letter-spacing: .12em; }
+
+  /* hero plates */
+  .plate { position: absolute; z-index: 5; display: flex; align-items: center; gap: 12px;
+    background: linear-gradient(160deg, #232c52ee, #141b3dee); border: 2px solid #c98a3a;
+    border-radius: 16px; padding: 8px 16px 8px 8px; box-shadow: 0 10px 30px #000a, inset 0 1px 0 #ffe9c955; }
+  #foePlate { left: 26px; top: 108px; }
+  #myPlate { left: 26px; bottom: 118px; }
+  .plate .face { width: 72px; height: 72px; border-radius: 12px; overflow: hidden; border: 2px solid #ffcf87; flex: none; }
+  .plate .face svg { width: 100%; height: 100%; display: block; }
+  .plate .who { font-size: 19px; font-weight: 800; letter-spacing: .02em; color: #ffe9c9; white-space: nowrap; }
+  .plate .who small { display: block; font-size: 13px; font-weight: 600; color: #c9b98a; letter-spacing: .3em; }
+  .plate .hp { display: flex; align-items: center; gap: 6px; font-size: 30px; font-weight: 900; color: #fff; }
+  .plate .hp .heart { color: #ff5a5a; font-size: 27px; text-shadow: 0 0 14px #ff5a5a88; }
+  .plate .hp.low { color: #ff8a7a; animation: pulse 1s ease-in-out infinite alternate; }
+  @keyframes pulse { from { transform: scale(1); } to { transform: scale(1.07); } }
+  .plate.targetable { cursor: pointer; outline: 3px solid #ff5a5a; outline-offset: 3px; }
+  .plate.shake { animation: shake .45s; }
+  @keyframes shake { 20% { transform: translateX(-7px); } 45% { transform: translateX(6px); } 70% { transform: translateX(-4px); } }
+
+  /* side clusters: deck + energy */
+  .side { position: absolute; z-index: 5; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  #foeSide { right: 30px; top: 104px; }
+  #mySide { right: 30px; bottom: 104px; }
+  .deckpile { width: 62px; height: 86px; border-radius: 9px; position: relative;
+    background: repeating-linear-gradient(45deg, #26355e 0 8px, #1c2747 8px 16px);
+    border: 2px solid #c98a3a; box-shadow: 3px 3px 0 #141b3d, 6px 6px 0 #0d1229, 0 10px 22px #000a;
+    display: flex; align-items: center; justify-content: center; font-size: 30px; color: #ffcf87; }
+  .deckpile b { position: absolute; bottom: -9px; right: -9px; background: #141b3d; border: 2px solid #c98a3a;
+    color: #ffe9c9; border-radius: 999px; min-width: 30px; height: 30px; display: flex; align-items: center;
+    justify-content: center; font-size: 16px; padding: 0 6px; }
+  .energy { display: flex; gap: 3px; flex-wrap: wrap; justify-content: center; width: 134px; }
+  .energy i { width: 15px; height: 19px; border-radius: 50%; background: #2a3358; border: 1.5px solid #55639c; }
+  .energy i.on { background: radial-gradient(circle at 50% 40%, #fff3cf, #ffb347 70%); border-color: #ffcf87;
+    box-shadow: 0 0 10px 2px #ffb34777; }
+  .energyLabel { font-size: 14px; font-weight: 800; color: #ffe9c9; letter-spacing: .06em; }
+
+  /* cards */
+  .card { position: relative; width: 124px; height: 174px; border-radius: 12px; flex: none;
+    background: linear-gradient(165deg, #fdf6e0, #f0dfba 60%, #e2cb9c);
+    border: 3px solid #8a6420; box-shadow: 0 12px 26px #000b, inset 0 0 0 2px #fff8e6;
+    color: #33240e; transition: transform .16s ease, box-shadow .16s ease; }
+  .card .art { position: absolute; left: 6px; right: 6px; top: 24px; height: 72px; border-radius: 7px;
+    overflow: hidden; border: 2px solid #8a6420; }
+  .card .art svg { width: 100%; height: 100%; display: block; }
+  .card .name { position: absolute; top: 3px; left: 30px; right: 24px; text-align: center;
+    font-size: 12.5px; font-weight: 900; line-height: 1.05; color: #4a2f0e; }
+  .card .name small { display: block; font-size: 10px; letter-spacing: .42em; color: #97702c; font-weight: 700; }
+  .card .text { position: absolute; left: 9px; right: 9px; top: 101px; font-size: 11.5px; line-height: 1.28;
+    text-align: center; color: #4d3a17; font-weight: 600; }
+  .card .cost { position: absolute; top: -9px; left: -9px; width: 34px; height: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 38% 32%, #bfe3ff, #2e7fc9 62%, #17507f); border: 2.5px solid #ffe9c9;
+    color: #fff; font-size: 19px; font-weight: 900; display: flex; align-items: center; justify-content: center;
+    text-shadow: 0 1px 3px #0009; box-shadow: 0 4px 10px #0008; z-index: 2; }
+  .card .elchip { position: absolute; top: -7px; right: -7px; width: 27px; height: 27px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 900;
+    border: 2px solid #ffe9c9; color: #fff; text-shadow: 0 1px 2px #000a; z-index: 2; }
+  .card .stat { position: absolute; bottom: -9px; width: 34px; height: 34px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 19px; font-weight: 900; color: #fff;
+    border: 2.5px solid #ffe9c9; text-shadow: 0 1px 3px #0009; box-shadow: 0 4px 10px #0008; z-index: 2; }
+  .card .atk { left: -9px; background: radial-gradient(circle at 38% 32%, #ffc98a, #e8734a 62%, #9e3c14); }
+  .card .hpstat { right: -9px; background: radial-gradient(circle at 38% 32%, #ffb3b3, #d63a3a 62%, #8c1d1d); }
+  .card .hpstat.hurt { color: #ffe08a; }
+  .card .rarity { position: absolute; left: 50%; bottom: 5px; transform: translateX(-50%) rotate(45deg);
+    width: 9px; height: 9px; border: 1.5px solid #fff8e6; }
+  .card.spell { background: linear-gradient(165deg, #efe6ff, #d9c8f2 60%, #bda3e0); }
+
+  /* hand fan */
+  #myHand { display: flex; justify-content: center; align-items: flex-end; }
+  #myHand .card { margin: 0 -13px; transform-origin: 50% 120%; cursor: pointer; }
+  #myHand .card.playable { box-shadow: 0 12px 26px #000b, 0 0 0 3px #7fe8a0, 0 0 22px 4px #7fe8a066; }
+  #myHand .card.unplayable { filter: saturate(.45) brightness(.78); }
+  #myHand .card:hover, #myHand .card.focused { transform: translateY(-46px) scale(1.5) !important; z-index: 30;
+    box-shadow: 0 30px 60px #000d, 0 0 0 3px #ffcf87, 0 0 34px 6px #ffb34766; }
+  #myHand .card.selected { transform: translateY(-30px) scale(1.22) !important; z-index: 29;
+    box-shadow: 0 24px 48px #000d, 0 0 0 3px #ff8a5a, 0 0 30px 6px #ff8a5a77; }
+  #myHand .card .key { position: absolute; top: -12px; left: 50%; transform: translateX(-50%); z-index: 3;
+    background: #141b3d; color: #ffcf87; border: 1.5px solid #c98a3a; border-radius: 6px;
+    font-size: 11px; font-weight: 800; padding: 1px 6px; }
+
+  /* foe hand backs */
+  #foeHand { display: flex; justify-content: center; }
+  .back { width: 66px; height: 92px; margin: 0 -9px; border-radius: 9px; border: 2.5px solid #c98a3a;
+    background: repeating-linear-gradient(45deg, #26355e 0 8px, #1c2747 8px 16px);
+    box-shadow: 0 8px 18px #000a; display: flex; align-items: center; justify-content: center;
+    font-size: 30px; color: #ffcf87; transform-origin: 50% -40%; }
+
+  /* board minions */
+  .minion { position: relative; width: 106px; height: 142px; border-radius: 12px; flex: none;
+    background: linear-gradient(165deg, #fdf6e0, #eed9ac); border: 3px solid #8a6420;
+    box-shadow: 0 12px 24px #000b; color: #33240e; transition: transform .15s ease, box-shadow .15s ease; }
+  .minion .art { position: absolute; inset: 5px 5px 34px; border-radius: 8px; overflow: hidden; border: 2px solid #8a6420; }
+  .minion .art svg { width: 100%; height: 100%; display: block; }
+  .minion .mname { position: absolute; left: 15px; right: 15px; bottom: 16px; text-align: center;
+    font-size: 11.5px; font-weight: 900; color: #4a2f0e; line-height: 1.05; }
+  .minion .kw { position: absolute; left: 0; right: 0; bottom: 2px; text-align: center;
+    font-size: 10px; font-weight: 800; letter-spacing: .08em; color: #97702c; text-transform: uppercase; }
+  .minion .stat { position: absolute; bottom: -9px; width: 33px; height: 33px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center; font-size: 18px; font-weight: 900; color: #fff;
+    border: 2.5px solid #ffe9c9; text-shadow: 0 1px 3px #0009; box-shadow: 0 4px 10px #0008; z-index: 2; }
+  .minion .atk { left: -9px; background: radial-gradient(circle at 38% 32%, #ffc98a, #e8734a 62%, #9e3c14); }
+  .minion .hpstat { right: -9px; background: radial-gradient(circle at 38% 32%, #ffb3b3, #d63a3a 62%, #8c1d1d); }
+  .minion .hpstat.hurt { color: #ffe08a; }
+  .minion.guard { border-color: #d9d9e8; box-shadow: 0 12px 24px #000b, 0 0 0 3px #aebadd, 0 0 20px 3px #aebadd66; }
+  .minion.ready { cursor: pointer; box-shadow: 0 12px 24px #000b, 0 0 0 3px #7fe8a0, 0 0 24px 5px #7fe8a077; }
+  .minion.sick { filter: saturate(.55) brightness(.85); }
+  .minion.selected { transform: translateY(-14px) scale(1.1); z-index: 8;
+    box-shadow: 0 22px 40px #000c, 0 0 0 3px #ff8a5a, 0 0 30px 7px #ff8a5a88; }
+  .minion.targetable { cursor: crosshair; outline: 3px solid #ff5a5a; outline-offset: 3px; animation: tpulse .7s ease-in-out infinite alternate; }
+  .minion.friendly-target { cursor: pointer; outline: 3px solid #7fe8a0; outline-offset: 3px; }
+  @keyframes tpulse { from { outline-color: #ff5a5a; } to { outline-color: #ffb3b3; } }
+  .minion.lunge-up { animation: lungeUp .5s ease; }
+  .minion.lunge-down { animation: lungeDown .5s ease; }
+  @keyframes lungeUp { 40% { transform: translateY(-52px) scale(1.12); } }
+  @keyframes lungeDown { 40% { transform: translateY(52px) scale(1.12); } }
+  .minion.dying { animation: dying .55s ease forwards; }
+  @keyframes dying { to { transform: scale(.6) rotate(9deg); opacity: 0; filter: grayscale(1); } }
+  .minion.born { animation: born .45s cubic-bezier(.2,1.6,.4,1); }
+  @keyframes born { from { transform: translateY(46px) scale(.6); opacity: 0; } }
+
+  /* mid banner + log */
+  #banner { background: linear-gradient(90deg, transparent, #141b3dd9 18%, #141b3dd9 82%, transparent);
+    padding: 5px 54px; font-size: 19px; font-weight: 800; letter-spacing: .14em; color: #ffdf9e;
+    text-transform: uppercase; text-shadow: 0 2px 8px #000; white-space: nowrap; }
+  #log { position: absolute; left: 50%; transform: translateX(-50%); top: 380px; z-index: 4;
+    font-size: 14.5px; font-weight: 600; color: #e8dcc0; text-shadow: 0 1px 6px #000; white-space: nowrap; }
+
+  /* buttons */
+  .btn { font: inherit; cursor: pointer; border: 2.5px solid #ffcf87; color: #2c1808;
+    background: linear-gradient(180deg, #ffe2a8, #f2b13c); border-radius: 999px; font-weight: 900;
+    padding: 13px 34px; font-size: 19px; letter-spacing: .04em;
+    box-shadow: 0 10px 26px #000a, inset 0 1px 0 #fffbe9; transition: transform .12s, filter .12s; }
+  .btn:hover { transform: translateY(-2px); filter: brightness(1.07); }
+  .btn:active { transform: translateY(1px); }
+  .btn:disabled { filter: grayscale(.8) brightness(.7); cursor: default; transform: none; }
+  .btn.ghost { background: #141b3dcc; color: #ffdf9e; border-color: #c98a3a; }
+  #endTurn { position: absolute; right: 36px; bottom: 268px; z-index: 7; }
+  #hintBar { position: absolute; left: 50%; transform: translateX(-50%); bottom: 214px; z-index: 7;
+    background: #141b3dd9; border: 1.5px solid #c98a3a; border-radius: 999px; padding: 6px 20px;
+    font-size: 15px; font-weight: 700; color: #ffdf9e; display: none; white-space: nowrap; }
+  #topBtns { position: absolute; top: 14px; left: 18px; z-index: 9; display: flex; gap: 8px; }
+  .iconBtn { font: inherit; cursor: pointer; background: #141b3dcc; color: #ffdf9e; border: 1.5px solid #c98a3a;
+    border-radius: 999px; padding: 6px 15px; font-size: 14px; font-weight: 800; }
+  .iconBtn:hover { background: #232c52; }
+  #roundChip { position: absolute; top: 14px; right: 18px; z-index: 9; background: #141b3dcc;
+    border: 1.5px solid #c98a3a; border-radius: 999px; padding: 6px 16px; font-size: 14px;
+    font-weight: 800; color: #ffdf9e; letter-spacing: .05em; }
+
+  /* floating combat numbers */
+  .floater { position: absolute; z-index: 40; font-size: 34px; font-weight: 900; pointer-events: none;
+    text-shadow: 0 2px 0 #000, 0 0 16px #000a; animation: floatUp 1.15s ease-out forwards; transform: translate(-50%, -50%); }
+  .floater.dmg { color: #ff6b5a; } .floater.heal { color: #7fe8a0; } .floater.buff { color: #ffd166; }
+  @keyframes floatUp { 0% { opacity: 0; margin-top: 12px; scale: .6; } 18% { opacity: 1; scale: 1.25; }
+    40% { scale: 1; } 100% { opacity: 0; margin-top: -64px; } }
+  .burst { position: absolute; z-index: 39; width: 90px; height: 90px; border-radius: 50%; pointer-events: none;
+    transform: translate(-50%, -50%); background: radial-gradient(circle, #fff3cfcc 0%, #ffb34788 42%, transparent 70%);
+    animation: burst .55s ease-out forwards; }
+  @keyframes burst { from { scale: .3; opacity: 1; } to { scale: 1.7; opacity: 0; } }
+
+  /* overlays: title / help / victory / defeat */
+  .overlay { position: absolute; inset: 0; z-index: 50; display: none; flex-direction: column;
+    align-items: center; justify-content: center; text-align: center; padding: 30px;
+    background: radial-gradient(900px 560px at 50% 38%, #2c3a6ecc, #0b1026e8 75%); }
+  .overlay.show { display: flex; }
+  .overlay h1 { font-size: 76px; font-weight: 900; letter-spacing: .02em; color: #ffe9c9;
+    text-shadow: 0 4px 0 #8a4b16, 0 10px 44px #ffb34788; line-height: 1.02; }
+  .overlay h1 .cn { display: block; font-size: 34px; letter-spacing: .85em; text-indent: .85em; color: #ffcf87;
+    margin-top: 10px; text-shadow: 0 2px 18px #ffb34799; }
+  .overlay .sub { margin: 18px 0 6px; font-size: 19px; color: #e8dcc0; max-width: 760px; line-height: 1.5; }
+  .overlay .btnRow { display: flex; gap: 16px; margin-top: 30px; flex-wrap: wrap; justify-content: center; }
+  .fanPreview { display: flex; justify-content: center; margin: 26px 0 2px; }
+  .fanPreview .card { margin: 0 -16px; }
+  .statsLine { display: flex; gap: 34px; margin-top: 22px; font-size: 17px; color: #e8dcc0; }
+  .statsLine b { display: block; font-size: 34px; color: #ffe9c9; }
+  .helpGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px 44px; text-align: left;
+    max-width: 900px; margin-top: 20px; font-size: 16.5px; line-height: 1.5; color: #e8dcc0; }
+  .helpGrid b { color: #ffcf87; }
+  .helpGrid .kw { background: #141b3d99; border: 1.5px solid #c98a3a66; border-radius: 12px; padding: 10px 16px; }
+  kbd { background: #232c52; border: 1.5px solid #55639c; border-bottom-width: 3px; border-radius: 6px;
+    padding: 0 7px; font-family: inherit; font-weight: 800; color: #ffdf9e; font-size: 14px; }
+  #toast { position: absolute; left: 50%; top: 120px; transform: translateX(-50%); z-index: 60;
+    background: #141b3df2; border: 2px solid #ffcf87; color: #ffe9c9; border-radius: 14px;
+    padding: 12px 26px; font-size: 18px; font-weight: 800; display: none; box-shadow: 0 16px 40px #000c; }
+</style>
+</head>
+<body>
+<div id="stage">
+  <div id="lanterns" aria-hidden="true"></div>
+  <div id="table" aria-hidden="true"></div>
+
+  <div id="topBtns">
+    <button class="iconBtn" id="helpBtn" type="button">? How to play</button>
+    <button class="iconBtn" id="soundBtn" type="button">♪ Sound on</button>
+    <button class="iconBtn" id="restartBtn" type="button">↺ Restart duel</button>
+  </div>
+  <div id="roundChip">Round I</div>
+
+  <div class="row" id="foeHandRow"><div id="foeHand"></div></div>
+
+  <div class="plate" id="foePlate"></div>
+  <div class="side" id="foeSide"></div>
+
+  <div class="row" id="foeBoardRow"><div class="board" id="foeBoard"></div></div>
+  <div class="row" id="midRow"><div id="banner">Lanternfall Duel</div></div>
+  <div id="log"></div>
+  <div class="row" id="myBoardRow"><div class="board" id="myBoard"></div></div>
+
+  <div class="plate" id="myPlate"></div>
+  <div class="side" id="mySide"></div>
+  <button class="btn" id="endTurn" type="button">End Turn ⏎</button>
+  <div id="hintBar"></div>
+
+  <div class="row" id="myHandRow"><div id="myHand"></div></div>
+  <div id="toast"></div>
+
+  <section class="overlay" id="titleScreen">
+    <h1>Lanternfall Duel<span class="cn">灯火对决</span></h1>
+    <p class="sub">On the last night of the lantern festival, three duelists wait across the
+      table. Spend your lantern-light, summon paper cranes and stone lions, and snuff
+      every rival flame before yours goes out.</p>
+    <div class="fanPreview" id="fanPreview"></div>
+    <div class="btnRow">
+      <button class="btn" id="startBtn" type="button">▶ Begin the Festival</button>
+      <button class="btn ghost" id="titleHelpBtn" type="button">How to play</button>
+    </div>
+    <p class="sub" style="font-size:15px; opacity:.85">Three rounds · 24-card decks · Guard, Swift, Kindle &amp; Ember ·
+      keyboard &amp; mouse · sound on for paper and chimes</p>
+  </section>
+
+  <section class="overlay" id="helpScreen">
+    <h1 style="font-size:48px">How to play</h1>
+    <div class="helpGrid">
+      <div class="kw"><b>Goal.</b> Reduce the rival duelist from 30 Health to 0 before they do the same to you.
+        Win all three rounds to light the festival.</div>
+      <div class="kw"><b>Lantern-light.</b> Your light grows by 1 each turn (up to 10) and refills.
+        Cards cost the blue number in their top-left corner.</div>
+      <div class="kw"><b>Play.</b> Click a glowing card in your hand — or press its number key.
+        Spells that need a target light up everything they can hit; click the target.</div>
+      <div class="kw"><b>Attack.</b> Click one of your ready creatures (green glow), then click an enemy
+        creature or the rival's portrait. Both deal their Attack to each other.</div>
+      <div class="kw"><b>Guard 守卫</b> must be attacked first. <b>Swift 疾风</b> attacks the turn it arrives.
+        <b>Kindle 燃灯</b> triggers when played. <b>Ember 余烬</b> triggers when it dies.</div>
+      <div class="kw"><b>Keys.</b> <kbd>1</kbd>–<kbd>9</kbd> play a card · <kbd>←</kbd><kbd>→</kbd> choose attacker ·
+        <kbd>Tab</kbd> cycle targets · <kbd>Enter</kbd> confirm · <kbd>E</kbd> end turn · <kbd>Esc</kbd> cancel · <kbd>M</kbd> mute</div>
+    </div>
+    <div class="btnRow"><button class="btn" id="helpCloseBtn" type="button">Back to the table</button></div>
+  </section>
+
+  <section class="overlay" id="endScreen">
+    <h1 id="endTitle">Victory</h1>
+    <p class="sub" id="endText"></p>
+    <div class="statsLine" id="endStats"></div>
+    <div class="btnRow">
+      <button class="btn" id="nextBtn" type="button">Next round ▶</button>
+      <button class="btn ghost" id="againBtn" type="button">Play again</button>
+    </div>
+  </section>
+</div>
+<script type="module" src="src/main.js"></script>
+</body>
+</html>
